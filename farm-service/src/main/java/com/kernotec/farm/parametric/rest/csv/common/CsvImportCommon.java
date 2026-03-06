@@ -28,7 +28,8 @@ public class CsvImportCommon {
         SocialNetworkEnum socialNetworkEnum = SocialNetworkEnum.fromValue(socialNetworkCode);
 
         if (socialNetworkEnum.equals(SocialNetworkEnum.FACEBOOK)) {
-            return String.format("%s|%s", socialNetworkCode, accountLink);
+            return String.format(
+                "%s|%s", socialNetworkCode, accountLink != null ? accountLink : username);
         }
 
         return String.format("%s|%s", socialNetworkCode, username);
