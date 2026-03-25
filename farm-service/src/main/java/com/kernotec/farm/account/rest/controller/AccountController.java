@@ -4,7 +4,6 @@ import com.kernotec.core.jpa.util.PageableUtil;
 import com.kernotec.core.rest.dto.response.PageResponse;
 import com.kernotec.core.rest.dto.response.PaginationResponse;
 import com.kernotec.core.rest.dto.response.SingleResponse;
-import com.kernotec.farm.account.command.account.extension.AccountExtensionCreateCmd;
 import com.kernotec.farm.account.jpa.entity.Account;
 import com.kernotec.farm.account.jpa.service.AccountService;
 import com.kernotec.farm.account.rest.ApiSpec.AccountSpec;
@@ -47,7 +46,6 @@ public class AccountController {
     private final AccountResponseMapper accountResponseMapper;
     private final AccountResponseFlatMapper accountResponseFlatMapper;
     private final AccountReplaceRequestCmd accountReplaceRequestCmd;
-    private final AccountExtensionCreateCmd accountExtensionCreateCmd;
     private final ProcessAccountUpdateRequestCmd processAccountUpdateRequestCmd;
     private final ProcessAccountExtensionCreateRequestCmd processAccountExtensionCreateRequestCmd;
 
@@ -99,12 +97,13 @@ public class AccountController {
     @ResponseStatus(HttpStatus.OK)
     public MinimalResponse<List<AccountMinResponse>> findAllMinimal(
         @RequestParam(required = false) UUID socialNetworkId,
-        @RequestParam(required = false) String keyword)
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) Boolean isEnabled)
     {
         Pageable pageable = PageableUtil.of(0, 30, "username", false);
 
         Page<AccountMinResponse> accountPage = accountService.findAllWithMinData(
-            socialNetworkId, keyword, pageable);
+            socialNetworkId, keyword, isEnabled, pageable);
 
         return MinimalResponse.<List<AccountMinResponse>>builder()
             .code(HttpStatus.OK.value())

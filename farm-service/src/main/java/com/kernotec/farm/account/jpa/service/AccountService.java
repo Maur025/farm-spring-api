@@ -57,10 +57,10 @@ public class AccountService extends BaseServiceImpl<Account, UUID> {
     }
 
     public Page<AccountMinResponse> findAllWithMinData(UUID socialNetworkId, String keyword,
-        Pageable pageable)
+        Boolean isEnabled, Pageable pageable)
     {
         String keywordStr = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        return repository.findAllMinData(socialNetworkId, keywordStr, pageable);
+        return repository.findAllMinData(socialNetworkId, keywordStr, isEnabled, pageable);
     }
 
     public Optional<Account> findByAccountLinkAndSocialNetworkId(String accountLink,
