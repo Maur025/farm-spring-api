@@ -25,9 +25,10 @@ public interface AccountRepository extends BaseRepository<Account, UUID> {
         AND (CAST(:socialNetworkId AS uuid) IS NULL OR a.socialNetworkId = :socialNetworkId)
         AND (:keyword IS NULL OR LOWER(a.username) LIKE LOWER(CONCAT('%',:keyword,'%')))
         AND a.type = 'INTERNAL'
+        AND (:isEnabled IS NULL OR a.isEnabled = :isEnabled)
         """)
     Page<AccountMinResponse> findAllMinData(@Param("socialNetworkId") UUID socialNetworkId,
-        @Param("keyword") String keyword, Pageable pageable);
+        @Param("keyword") String keyword, @Param("isEnabled") Boolean isEnabled, Pageable pageable);
 
     Page<Account> findAllByUsernameInAndType(Set<String> usernameSet, AccountTypeEnum type,
         Pageable pageable);

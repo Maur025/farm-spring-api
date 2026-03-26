@@ -25,4 +25,5 @@ public class AccountReplaceRequest extends BaseRequest {
     private String fakeLastName;
 
     private String referenceEmail;
+    private String accountLink;
 }
