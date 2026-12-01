@@ -15,6 +15,8 @@ import com.kernotec.farm.account.rest.command.person.PersonFindOrCreateCmd;
 import com.kernotec.farm.account.rest.dto.request.account.AccountReplaceRequest;
 import com.kernotec.farm.inventory.jpa.dto.entity.ChipDto;
 import com.kernotec.farm.inventory.jpa.dto.entity.DeviceDto;
+import com.kernotec.farm.parametric.jpa.dto.entity.SocialNetworkDto;
+import com.kernotec.farm.parametric.jpa.enums.SocialNetworkEnum;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 import lombok.Builder;
@@ -94,12 +96,15 @@ public class AccountReplaceRequestCmd extends
             personId = accountDto.getPersonId();
         }
 
+        verifyAccountLink(accountDto.getSocialNetwork(), replaceRequest.getAccountLink());
+
         UUID newAccountId = accountCreateCmd.withRequest(AccountCreateCmd.Request.builder()
                 .username(replaceRequest.getUsername())
                 .password(replaceRequest.getPassword())
                 .personId(personId)
                 .socialNetworkId(accountDto.getSocialNetworkId())
                 .type(AccountTypeEnum.INTERNAL)
+                .accountLink(replaceRequest.getAccountLink())
                 .build())
             .execute();
 
@@ -120,16 +125,28 @@ public class AccountReplaceRequestCmd extends
         return newAccountId;
     }
 
+    private void verifyAccountLink(SocialNetworkDto socialNetworkDto, String accountLink) {
+        SocialNetworkEnum socialNetwork = SocialNetworkEnum.fromValue(socialNetworkDto.getCode());
+
+        if (!SocialNetworkEnum.FACEBOOK.equals(socialNetwork)) {
+            return;
+        }
+
+        if (accountLink == null || accountLink.isBlank()) {
+            throw new IllegalArgumentException(
+                "Account link must be provided for Facebook social network");
+        }
+    }
+
     private void addReferenceEmailInNewAccount(UUID newAccountId, String referenceEmail) {
         if (referenceEmail == null || referenceEmail.isBlank()) {
             return;
         }
 
-        accountExtensionCreateCmd.withRequest(
-                AccountExtensionCreateCmd.Request.builder()
-                    .accountId(newAccountId)
-                    .referenceEmail(referenceEmail)
-                    .build())
+        accountExtensionCreateCmd.withRequest(AccountExtensionCreateCmd.Request.builder()
+                .accountId(newAccountId)
+                .referenceEmail(referenceEmail)
+                .build())
             .execute();
 
         accountExtensionLogCreateCmd.withRequest(AccountExtensionLogCreateCmd.Request.builder()

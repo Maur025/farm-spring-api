@@ -1,77 +1,99 @@
 # kerno_droid_api
 
-Project to register and manage activities of devices belonging to farm.
+API REST para registrar y gestionar las actividades de dispositivos que pertenecen a **farms**
+(granjas de dispositivos): inventario (farms, dispositivos, chips), cuentas y personas, actividades
+y grupos, parámetros/tablas maestras con importación Excel-CSV, reportes exportables a Excel/PDF y
+autenticación basada en JWT.
 
-## Setup
+## 📚 Documentación
 
-This project running with java 17+ and spring boot 3+.
+La documentación completa está en la carpeta **[`docs/`](docs/README.md)**:
 
-You can clone the repository and import it into your favorite IDE.
+| Documento | Contenido |
+|-----------|-----------|
+| [docs/01 — Estado del proyecto](docs/01-estado-del-proyecto.md) | Arquitectura, módulos, dominio, flujos (con diagramas Mermaid) y estado actual. |
+| [docs/02 — Tecnologías](docs/02-tecnologias.md) | Versiones exactas, propósito de cada tecnología en el proyecto y enlaces a documentación oficial. |
+| [docs/03 — Cómo levantar el proyecto](docs/03-como-levantar-el-proyecto.md) | Prerrequisitos, bases de datos Docker, ejecución, verificación y troubleshooting. |
+| [docs/04 — Variables de entorno](docs/04-variables-de-entorno.md) | Todas las variables: propósito, módulo y valores por defecto. |
 
-- Java version in develop:  **17.0.8**  2023-07-18 LTS
-- Maven version in develop: Apache Maven **3.8.6**
-- Spring Boot version in develop: **3.1.2**
-- DB version in develop: PostgresSQL **12**
-- Docker db image: **debezium/postgres:12**
+## Arquitectura
 
-This project include docker-compose file to run postgres db in docker container.
+Dos aplicaciones Spring Boot independientes que comparten secreto JWT:
 
-## Run Server
+- **`farm-service`** (puerto `7783`) — API operativa bajo `/api/farm/**`.
+- **`farm-auth`** (puerto `7784`) — Autenticación OIDC/JWT (`/realms/farm-auth/**`).
+- **`farm-bom`** — BOM/parent interno de ambos.
+- Cada servicio usa su propia **PostgreSQL 12** (Docker en `compose/`); las migraciones las aplica
+  **Liquibase** al arrancar.
 
-You can run the server using your IDE or by using maven command:
-
-```bash
-mvn spring-boot:run
+```mermaid
+flowchart LR
+    FE["Frontend"] -->|"REST + Bearer JWT"| FS["farm-service :7783"]
+    FE -->|"login / refresh"| FA["farm-auth :7784"]
+    FS --> DB1[("farm_db :5532")]
+    FA --> DB2[("farm_auth_db :5533")]
+    FA -.->|"firma JWT"| FS
 ```
 
-or by running the main class from your IDE.
+## Requisitos
 
-Before execute this command, make sure you have a postgres db running and configured in your
-**local.env** file, if you don't have this file, you can create it using
-the [local.env.example](local.env.example) file as reference.
+- **Java 17** (en desarrollo: `17.0.8-zulu` — usar `.sdkmanrc` con SDKMAN)
+- **Maven 3.8.6+** (o el wrapper incluido `./mvnw`, que usa 3.9.11)
+- **Docker + Docker Compose** (solo para las bases de datos)
+- **Acceso a Nexus Kernotec** (`registry.kernotec.com`) con `KERNOTEC_USERNAME`/`KERNOTEC_PASSWORD`
+  vía [`settings.xml`](settings.xml) — sin él no se resuelven las dependencias internas.
 
-If all is correct, you should see the server running in the port configured in your
-**local.env** file (default: 7783).
+## Puesta en marcha rápida
 
-The database tables will be created automatically for integration with liquibase. Make sure the
-database have uuid extension enabled and DB's created.
+```bash
+# 1. Bases de datos (una sola vez: red + volúmenes)
+docker network create compose-net
+(cd compose/database && docker compose up -d)
+(cd compose/auth-database && docker compose up -d)
 
-# Environment variables used in this project:
+# 2. Configuración
+cp local.env.example local.env   # revisar secretos/puertos (ver docs/04)
 
-- **LOGGING_LEVEL:** Set the logging level for the application (default: INFO).
-- **SPRING_PROFILES_ACTIVE:** Set the active Spring profile (default: dev).
-- **DB_HOST:** Database host (default: localhost).
-- **DB_PORT:** Database port (default: 5432).
-- **DB_NAME:** Database name (default: farm_db).
-- **DB_USERNAME:** Database username (default: dbusr).
-- **DB_PASSWORD:** Database password (default: dbpwd).
-- **SERVER_PORT_FARM:** Port on which the server will run (default: 7783).
-- **APP_SERVER_URL:** Base URL of the application (default: http://localhost:7783).
+# 3. Cargar variables y ejecutar
+set -a; source local.env; set +a
+./mvnw -s settings.xml -pl farm-service spring-boot:run          # API operativa :7783
+(cd farm-auth && ../mvnw -s settings.xml spring-boot:run)        # Auth :7784
+```
 
-Additionally, this project include a module to authenticate users using JWT tokens. Can configure in
-this way:
+> ⚠️ `farm-auth` **no** está en el `<modules>` del POM raíz: hay que construirlo/ejecutarlo desde
+> su carpeta.
 
-- **DB_HOST_AUTH:** Database host for authentication (default: localhost).
-- **DB_PORT_AUTH:** Database port for authentication (default: 5432).
-- **DB_NAME_AUTH:** Database name for authentication (default: auth_db).
-- **DB_USERNAME_AUTH:** Database username for authentication (default: auth_usr).
-- **DB_PASSWORD_AUTH:** Database password for authentication (default: auth_pwd).
-- **AUTH_SERVER_PORT:** Port on which the authentication server will run (default: 7784).
-- **APP_SERVER_URL_AUTH:** Base URL of the authentication application (
-  default: http://localhost:7784).
-- **OAUTH2_JWT_SECRET:** Secret key for signing JWT (should be at least 32 characters long).
-- **OAUTH2_JWT_AUDIENCE:** Audience for JWT (default: farm.api).
-- **OAUTH2_JWT_AUTH_TOKEN_EXP:** Expiration time for auth tokens in seconds (default: 3600).
-- **OAUTH2_JWT_AUTH_TOKEN_TYPE_EXP:** Way measure to access-token expiration (default:seconds)(
-  accepted-values: milliseconds,seconds,minutes,hours,days).
-- **OAUTH2_JWT_REFRESH_TOKEN_EXP:** Expiration time for refresh tokens in seconds (default: 86400).
-- **OAUTH2_JWT_REFRESH_TOKEN_TYPE_EXP:** Way measure to refresh-token expiration (default:days)(
-  accepted-values: milliseconds,seconds,minutes,hours,days).
-- **OAUTH2_JWT_REFRESH_TOKEN_SECURE:** Flag to indicate if the refresh token httpOnly cookie should
-  be secure and cross-site (default: dev)(accepted-values: dev,prod).
-- **APP_CORS_ALLOWED_ORIGINS:** **(Important)** Comma-separated list of allowed origins for CORS
-  (default: http://localhost:3000). Make sure to set this to the correct value for your frontend,
-  swagger-ui, and any other clients that will access the API.
+**Verificación:**
 
-Finally, if you use IntelliJ IDEA, enable plugin "EnvFile" to load environment variables from
-local.env file. If you use another IDE, check how to load environment variables from a file.
+- Swagger farm-service: <http://localhost:7783/farm-service/swagger-ui.html>
+- Swagger farm-auth: <http://localhost:7784/farm-auth/swagger-ui.html>
+- Health: `http://localhost:7783/actuator/health`
+
+Detalle paso a paso (incluye IDE, perfiles y troubleshooting): **[docs/03](docs/03-como-levantar-el-proyecto.md)**.
+
+## Tests
+
+```bash
+./mvnw -s settings.xml test -Punit_tests          # unitarios
+./mvnw -s settings.xml test -Pintegration_tests   # integración
+```
+
+## Build versionado
+
+```bash
+./build.sh 1.2.3   # mvn versions:set + clean install + versions:revert
+```
+
+## Estructura del repositorio
+
+```
+├── pom.xml                 # Agregador raíz (módulo: farm-service)
+├── farm-bom/               # BOM/parent interno
+├── farm-service/           # API operativa  (:7783)
+├── farm-auth/              # Autenticación  (:7784)  ← fuera del build raíz
+├── compose/                # Docker Compose de las 2 bases de datos
+├── docs/                   # 📚 Documentación completa
+├── local.env.example       # Plantilla de variables de entorno
+├── settings.xml            # Mirror Maven → Nexus Kernotec
+└── build.sh                # Build con versionado
+```
